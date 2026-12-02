@@ -117,18 +117,6 @@ class Meta:
     read_only_fields = ["id", "org"]
 ```
 
-Set ownership server-side:
-
-```
-def perform_create(self, serializer):
-    serializer.save(
-        created_by=self.request.user,
-        org=self.request.user.org
-    )
-```
-
-Also validate playlist organisation ownership.
-
 ---
 
 ## 3. Decision
@@ -146,7 +134,8 @@ Other findings can be investigated and prioritised separately.
 
 ### A. Organisation isolation
 
-Introduce a reusable organisation-scoped ViewSet:
+Introduce a reusable organisation-scoped ViewSet that ensures the Org
+is a user's org.
 
 ```
 class OrgScopedViewSet(viewsets.ModelViewSet):
@@ -155,7 +144,10 @@ class OrgScopedViewSet(viewsets.ModelViewSet):
             org=self.request.user.org
         )
     def perform_create(self, serializer):
-        serializer.save(org=self.request.user.org)
+        serializer.save(
+            org=self.request.user.org,
+            created_by=self.request.user,
+        )
 
 
 class ShareLinkViewSet(OrgScopedViewSet):
