@@ -117,6 +117,24 @@ class Meta:
     read_only_fields = ["id", "org", "created_by"]
 ```
 
+### 2.4 [MEDIUM] Insufficient user input validation
+
+Several user-controlled inputs are used without adequate validation:
+
+- `q` in `search`: interpolated directly into SQL, creating SQL injection. Use
+  parameterised queries or Django's ORM. Consider limiting input length.
+- `playlist` in the serializer: must be validated to ensure it belongs to the
+  authenticated user's organisation.
+- `url` in `import_artwork`: arbitrary URLs are fetched server-side. Validate
+  the URL scheme and destination, enforce response size limits.
+- Image content: checking the `Content-Type` header is insufficient. Validate
+  the actual image data before uploading.
+- `track` in `open_share`: validate that the supplied track ID belongs to the
+  shared playlist and organisation.
+
+These issues create injection, SSRF and unauthorised object access risks.
+
+
 ---
 
 ## 3. Decision
