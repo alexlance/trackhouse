@@ -99,25 +99,7 @@ track = Track.objects.get(
 )
 ```
 
-### 2.3 [HIGH] Mass assignment through serializer
-
-```python
-fields = "__all__"
-```
-
-This potentially allows clients to assign sensitive fields such as `org`,
-`created_by` and `revoked`.
-
-Explicitly whitelist writable fields:
-
-```python
-class Meta:
-    model = ShareLink
-    fields = ["id", "playlist", "title", "allow_download", "revoked"]
-    read_only_fields = ["id", "org", "created_by"]
-```
-
-### 2.4 [MEDIUM] Insufficient user input validation
+### 2.3 [HIGH] Insufficient user input validation
 
 Several user-controlled inputs are used without adequate validation:
 
@@ -134,6 +116,24 @@ Several user-controlled inputs are used without adequate validation:
 
 These issues create injection, SSRF and unauthorised object access risks.
 
+
+### 2.4 [MEDIUM] Mass assignment through serializer
+
+```python
+fields = "__all__"
+```
+
+This potentially allows clients to assign sensitive fields such as `org`,
+`created_by` and `revoked`.
+
+Explicitly whitelist writable fields:
+
+```python
+class Meta:
+    model = ShareLink
+    fields = ["id", "playlist", "title", "allow_download", "revoked"]
+    read_only_fields = ["id", "org", "created_by"]
+```
 
 ---
 
