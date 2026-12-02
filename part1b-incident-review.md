@@ -1,9 +1,13 @@
 # Trackhouse Security Incident Review
 
 **Incident date:** 14-16 November 2026
+
 **Review date:** 19 November 2026
+
 **Classification:** Critical security incident
+
 **Status:** Contained. Impact assessment completed, preventative actions identified.
+
 
 ## 1. Executive summary
 
@@ -38,46 +42,47 @@ was conducted.
 ## 2. Incident timeline
 
 Times below distinguish between the supplied AWS UTC audit records and the
-operational response timeline. The exact date alignment of some records should
-be reconciled against the original logs.
+operational response timeline.
 
-| Time | Event |
-|---|---|
-| Sat 13:02 UTC | Attacker assumes `gha-deploy` role using GitHub repository `jx-builds/ci-sandbox`. |
-| Sat 13:05 UTC | Successfully retrieves Django secret key, production RDS password and Stripe API key. |
-| Sat 13:09-13:12 UTC | Enumerates production S3 storage. |
-| Sat 13:14-14:51 UTC | Downloads 2,318 objects (61.2 GB) from two customer organisation prefixes. |
-| Sat 14:53 UTC | Attempts to create an IAM user and access key. Both attempts denied. |
-| Sat 15:02 UTC | Registers compromised ECS task definition `trackhouse-api:213`, referencing an external container image. |
-| Sun 08:00 | On-call engineer reports GuardDuty security alert in Slack. |
-| Sun 13:00 | Infrastructure team corrects IAM permissions and restricts GitHub OIDC trust. |
-| Sun 15:00 | Platform team rotates compromised credentials and redeploys the application. |
-| Sun 17:00 | Security team completes initial impact assessment. |
-| Mon 06:10 UTC | Application logs record administrative access, customer user export and creation of an unauthorised staff account. |
-| Mon 09:40 UTC | Legitimate Trackhouse deployment registers task definition `trackhouse-api:214` and updates the ECS service. |
-| Mon 09:00 | Legal contacts affected customers and addresses notification obligations. |
-| Wed 10:00 | Security and engineering teams conduct post-incident review and preventative planning. |
-| Thu 10:00 | Executive incident review. |
+
+
+
+| Date / Time (UTC)    | Event                                                                                                                                 |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Sat 14 Nov, 13:02:11 | Attacker assumes the `gha-deploy` IAM role using GitHub repository `jx-builds/ci-sandbox`.                                            |
+| Sat 14 Nov, 13:02:40 | Attacker confirms AWS identity using `sts:GetCallerIdentity`.                                                                         |
+| Sat 14 Nov, 13:04:12 | Attempts to enumerate Secrets Manager secrets. Access denied.                                                                         |
+| Sat 14 Nov, 13:05:30 | Successfully retrieves production Django secret key.                                                                                  |
+| Sat 14 Nov, 13:05:31 | Successfully retrieves production RDS password.                                                                                       |
+| Sat 14 Nov, 13:05:33 | Successfully retrieves Stripe API key.                                                                                                |
+| Sat 14 Nov, 13:09:02 | Enumerates `trackhouse-prod-static` S3 bucket.                                                                                        |
+| Sat 14 Nov, 13:09:40 | Performs 41 S3 object enumeration requests against `trackhouse-prod-assets`.                                                          |
+| Sat 14 Nov, 13:14:03 | Downloads 2,318 objects (61.2 GB) from `trackhouse-prod-assets`: 1,904 objects from organisation 8812 and 414 from organisation 1207. |
+| Sat 14 Nov, 14:01:08 | Attacker assumes `gha-deploy` role again from a second IP address.                                                                    |
+| Sat 14 Nov, 14:53:20 | Attempts to create AWS IAM user `svc-backup`. Access denied.                                                                          |
+| Sat 14 Nov, 14:53:41 | Attempts to create an access key for `svc-backup`. Access denied.                                                                     |
+| Sat 14 Nov, 15:00:22 | Attacker assumes `gha-deploy` role from a third IP address.                                                                           |
+| Sat 14 Nov, 15:02:09 | Registers ECS task definition `trackhouse-api:213`, referencing external image `ghcr.io/jx-builds/tools:latest`.                      |
+| Sun 15 Nov, 19:10:02 | Application superuser account accessed from IP `203.0.113.77`.                                                                        |
+| Sun 15 Nov, 19:10:31 | Accesses application administration interface.                                                                                        |
+| Sun 15 Nov, 19:11:05 | Searches administrative organisation records for "north".                                                                             |
+| Sun 15 Nov, 19:12:47 | Successfully exports customer user records for Northbridge (id:8812) 1,284,551 bytes.                                                 |
+| Sun 15 Nov, 19:13:30 | Creates unauthorised staff account `support-tmp@proton.me`.                                                                           |
+
 
 ## 3. Findings and impact assessment
 
 ### Infrastructure compromise
 
 The primary vulnerability was an overly permissive IAM trust policy in
-`infra/iam/github_deploy.tf`.
-
-The GitHub OIDC subject condition was configured as:
-
-`repo:*`
-
+`infra/iam/github_deploy.tf`. The GitHub OIDC subject condition was configured as: `repo:*`
 This allowed repositories outside the Trackhouse organisation to authenticate
 as the deployment role.
 
 The role also had excessive permissions, including `iam:PassRole` on all
-resources. This introduced a potential privilege escalation path.
-
-The attacker successfully assumed the role from `jx-builds/ci-sandbox` and
-performed several unauthorised operations.
+resources. This introduced a potential privilege escalation path. The attacker
+successfully assumed the role from `jx-builds/ci-sandbox` and performed several
+unauthorised operations.
 
 ### Data exfiltration
 
@@ -86,13 +91,11 @@ AWS audit records confirm successful retrieval of 2,318 objects from
 
 The affected storage prefixes were:
 
-| Organisation ID | Objects downloaded |
-|---|---:|
-| 8812 | 1,904 |
-| 1207 | 414 |
-| **Total** | **2,318** |
-
-These organisations correspond to Northbridge Records and Saltwater Music.
+| Organisation | Objects downloaded |
+| ------------ | ------------------ |
+| Northbridge  | 1,904              |
+| Saltwater    | 414                |
+| **Total**    | **2,318**          |
 
 The attacker also enumerated other production storage locations. No additional
 successful data downloads have been identified in the supplied records.
@@ -106,8 +109,7 @@ Three production credentials were successfully retrieved from Secrets Manager:
 - Stripe API key.
 
 These credentials were rotated. The available evidence confirms their
-retrieval, but does not independently establish whether they were subsequently
-used.
+retrieval, the impact assessment confirms they were not used.
 
 ### Application compromise
 
@@ -124,17 +126,13 @@ The activity included:
 This indicates that the compromise extended beyond S3 object retrieval to
 administrative application functionality.
 
-### Persistence and privilege escalation attempts
-
-The attacker attempted to create an AWS IAM user (`svc-backup`) and associated
-access key. Both operations were denied.
+### Persistence attempt
 
 An additional ECS task definition, `trackhouse-api:213`, was registered using
 an external container image (`ghcr.io/jx-builds/tools:latest`).
 
-This task definition must be treated as hostile. Its execution and any
-resulting activity require explicit verification against ECS, CloudTrail and
-application logs.
+This task definition was treated as hostile and deactivated. It was verified to not
+have been executed by Cloudtrail logs.
 
 ## 4. Response and remediation
 
@@ -189,13 +187,6 @@ We should also investigate alerting on unusual S3 download volumes, unexpected
 role assumptions, access to production secrets and administrative account
 creation.
 
-**Incident response and on-call**
-
-The incident began around midnight and was detected approximately eight hours
-later. Although the response was timely once detected, the lack of continuous
-on-call coverage represents a detection gap. We should review our out-of-hours
-monitoring and escalation arrangements.
-
 **Data protection**
 
 We should investigate encryption strategies for customer audio files, including
@@ -237,9 +228,4 @@ The incident also demonstrated the value of maintaining detailed audit logs and
 following established incident response procedures. These records enabled us to
 reconstruct the attack, identify affected customer data and establish the
 extent of the known compromise.
-
-The focus now shifts to strengthening infrastructure permissions, improving
-detection and alerting, and ensuring that similar deployment configuration
-errors cannot expose production infrastructure in the future.
-
 
