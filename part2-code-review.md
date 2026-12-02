@@ -114,7 +114,7 @@ Explicitly whitelist writable fields:
 class Meta:
     model = ShareLink
     fields = ["id", "playlist", "title", "allow_download"]
-    read_only_fields = ["id"]
+    read_only_fields = ["id", "org"]
 ```
 
 Set ownership server-side:
@@ -154,6 +154,8 @@ class OrgScopedViewSet(viewsets.ModelViewSet):
         return self.queryset.filter(
             org=self.request.user.org
         )
+    def perform_create(self, serializer):
+        serializer.save(org=self.request.user.org)
 
 
 class ShareLinkViewSet(OrgScopedViewSet):
