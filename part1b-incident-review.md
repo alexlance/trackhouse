@@ -41,28 +41,28 @@ was conducted.
 
 ## 2. Incident timeline
 
-| Date/time&nbsp;(UTC)     | Event                                                                                                                                     |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| Sat 14 Nov, 13:02:11     | Attacker assumes the `gha-deploy` IAM role using GitHub repository `jx-builds/ci-sandbox`.                                                |
-| Sat 14 Nov, 13:02:40     | Attacker confirms AWS identity using `sts:GetCallerIdentity`.                                                                             |
-| Sat 14 Nov, 13:04:12     | Attempts to enumerate Secrets Manager secrets. Access denied.                                                                             |
-| **Sat 14 Nov, 13:05:30** | **Successfully retrieves production Django secret key.**                                                                                  |
-| **Sat 14 Nov, 13:05:31** | **Successfully retrieves production RDS password.**                                                                                       |
-| **Sat 14 Nov, 13:05:33** | **Successfully retrieves Stripe API key.**                                                                                                |
-| Sat 14 Nov, 13:09:02     | Enumerates `trackhouse-prod-static` S3 bucket.                                                                                            |
-| Sat 14 Nov, 13:09:40     | Performs 41 S3 object enumeration requests against `trackhouse-prod-assets`.                                                              |
-| **Sat 14 Nov, 13:14:03** | **Downloads 2,318 objects (61.2 GB) from `trackhouse-prod-assets`: 1,904 objects from organisation 8812 and 414 from organisation 1207.** |
-| Sat 14 Nov, 14:01:08     | Attacker assumes `gha-deploy` role again from a second IP address.                                                                        |
-| Sat 14 Nov, 14:53:20     | Attempts to create AWS IAM user `svc-backup`. Access denied.                                                                              |
-| Sat 14 Nov, 14:53:41     | Attempts to create an access key for `svc-backup`. Access denied.                                                                         |
-| Sat 14 Nov, 15:00:22     | Attacker assumes `gha-deploy` role from a third IP address.                                                                               |
-| Sat 14 Nov, 15:02:09     | Registers ECS task definition `trackhouse-api:213`, referencing external image `ghcr.io/jx-builds/tools:latest`.                          |
-| **Sat 14 Nov, 21:12:00** | **Slack message from on-call engineer**                                                                                                   |
-| Sun 15 Nov, 19:10:02     | Application superuser account accessed from IP `203.0.113.77`.                                                                            |
-| Sun 15 Nov, 19:10:31     | Accesses application administration interface.                                                                                            |
-| Sun 15 Nov, 19:11:05     | Searches administrative organisation records for "north".                                                                                 |
-| Sun 15 Nov, 19:12:47     | Successfully exports customer user records for Northbridge (id:8812) 1,284,551 bytes.                                                     |
-| Sun 15 Nov, 19:13:30     | Creates unauthorised staff account `support-tmp@proton.me`.                                                                               |
+| Date/time (UTC)       | Event                                                                                                                                     |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Sat&nbsp;14&nbsp;Nov,&nbsp;13:02:11  | Attacker assumes the `gha-deploy` IAM role using GitHub repository `jx-builds/ci-sandbox`.                                                |
+| Sat 14 Nov, 13:02:40  | Attacker confirms AWS identity using `sts:GetCallerIdentity`.                                                                             |
+| Sat 14 Nov, 13:04:12  | Attempts to enumerate Secrets Manager secrets. Access denied.                                                                             |
+| Sat 14 Nov, 13:05:30  | **Successfully retrieves production Django secret key.**                                                                                  |
+| Sat 14 Nov, 13:05:31  | **Successfully retrieves production RDS password.**                                                                                       |
+| Sat 14 Nov, 13:05:33  | **Successfully retrieves Stripe API key.**                                                                                                |
+| Sat 14 Nov, 13:09:02  | Enumerates `trackhouse-prod-static` S3 bucket.                                                                                            |
+| Sat 14 Nov, 13:09:40  | Performs 41 S3 object enumeration requests against `trackhouse-prod-assets`.                                                              |
+| Sat 14 Nov, 13:14:03  | **Downloads 2,318 objects (61.2 GB) from `trackhouse-prod-assets`: 1,904 objects from organisation 8812 and 414 from organisation 1207.** |
+| Sat 14 Nov, 14:01:08  | Attacker assumes `gha-deploy` role again from a second IP address.                                                                        |
+| Sat 14 Nov, 14:53:20  | Attempts to create AWS IAM user `svc-backup`. Access denied.                                                                              |
+| Sat 14 Nov, 14:53:41  | Attempts to create an access key for `svc-backup`. Access denied.                                                                         |
+| Sat 14 Nov, 15:00:22  | Attacker assumes `gha-deploy` role from a third IP address.                                                                               |
+| Sat 14 Nov, 15:02:09  | **Registers ECS task definition `trackhouse-api:213`, referencing external image `ghcr.io/jx-builds/tools:latest`.**                      |
+| Sat 14 Nov, 21:12:00  | **Slack message from on-call engineer**                                                                                                   |
+| Sun 15 Nov, 19:10:02  | Application superuser account accessed from IP `203.0.113.77`.                                                                            |
+| Sun 15 Nov, 19:10:31  | Accesses application administration interface.                                                                                            |
+| Sun 15 Nov, 19:11:05  | Searches administrative organisation records for "north".                                                                                 |
+| Sun 15 Nov, 19:12:47  | **Successfully exports customer user records for Northbridge (id:8812) 1,284,551 bytes.**                                                 |
+| Sun 15 Nov, 19:13:30  | **Creates unauthorised staff account `support-tmp@proton.me`.**                                                                           |
 
 
 ## 3. Findings and impact assessment
