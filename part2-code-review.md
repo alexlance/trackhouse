@@ -4,11 +4,11 @@
 
 ### 1.1 [HIGH] SQL injection in `ShareLinkViewSet.search`
 
-**Finding:** User-controlled `q` is interpolated directly into raw SQL.
-
 **Assessment: Confirmed.**
 
-The query should use Django's ORM or parameterised SQL. For example:
+User-controlled `q` is interpolated directly into raw SQL.
+
+Use Django's ORM instead:
 
 ```
 ShareLink.objects.filter(
@@ -19,108 +19,77 @@ ShareLink.objects.filter(
 
 ### 1.2 [HIGH] Hardcoded secret in `settings/prod.py`
 
-**Finding:** `SECRET_KEY` is defined in `settings/prod.py`.
-
 **Assessment: False positive.**
 
-The secret is sourced from the environment, not hardcoded in the repository.
+`SECRET_KEY` is sourced from the environment.
 
-### 1.3 [MEDIUM] Server-Side Request Forgery (SSRF) in `import_artwork`
-
-**Finding:** A user-supplied URL is fetched server-side.
+### 1.3 [MEDIUM] SSRF in `import_artwork`
 
 **Assessment: Valid.**
 
-The endpoint allows arbitrary URLs to be fetched by the application,
-potentially exposing internal services or infrastructure.
+The application fetches arbitrary user-supplied URLs. This could expose
+internal services or infrastructure.
 
-The content-type check is also insufficient. A remote host can return an
-arbitrary `Content-Type` header regardless of the actual content of the
-response body.
+The content-type check is insufficient: a remote host can return any
+`Content-Type` header regardless of the actual response body.
 
 ### 1.4 [MEDIUM] Open redirect in `open_share`
 
-**Finding:** `HttpResponseRedirect` uses a potentially user-influenced destination.
+**Assessment: Needs investigation.**
 
-**Assessment: Needs further investigation.**
+The signed token should prevent manipulation of its contents without
+invalidating the signature.
 
-In theory, the signed token should prevent the destination from being
-manipulated without invalidating the signature.
+However, the intended authentication model needs clarification. Why does a
+public endpoint require a signed identifier? Are these authenticated users or
+public share links?
 
-However, I don't understand why a public endpoint needs a signed identifier in
-the first place. Are these intended for authenticated users, or are they public
-links?
+### 1.5 [LOW] TLS verification
 
-The intended authentication and authorisation model needs clarification.
+**Assessment: Low concern.**
 
-### 1.5 [LOW] TLS verification disabled
+Requests verifies TLS certificates by default. Explicitly retaining certificate
+verification is good practice.
 
-**Finding:** `requests.get()` is called without explicitly specifying certificate verification.
+### 1.6 [LOW] Seven-day presigned URLs
 
-**Assessment: Low concern, but worth addressing.**
+**Assessment: Needs investigation.**
 
-This is not necessarily a vulnerability in the current implementation, as
-Requests verifies TLS certificates by default. However, certificate
-verification should remain enabled as a security best practice.
+Potentially acceptable, but the intended use-case and appropriate expiry period
+need clarification.
 
-### 1.6 [LOW] Long-lived presigned URLs
-
-**Finding:** Download links are valid for seven days.
-
-**Assessment: Needs further investigation.**
-
-This may be acceptable, depending on the intended use-case. More information is
-needed about how these links are used and what an appropriate expiry period
-would be.
-
-### 1.7 [INFO] Unauthenticated endpoint
-
-**Finding:** `open_share` uses `AllowAny`.
+### 1.7 [INFO] Unauthenticated `open_share` endpoint
 
 **Assessment: Potentially acceptable.**
 
-Presumably, this is intentional if share links are designed to be publicly
-accessible. The important question is whether the signed token provides
-sufficient access control and whether the requested resources are properly
-restricted to the shared content.
+Likely intentional if share links are public. The important requirement is
+restricting access to the content actually shared.
 
 ---
 
 ## 2. Additional Security Findings
 
-The following are additional findings that I identified beyond those reported by the scanner.
-
-### 2.1 [HIGH] Missing organisation-level isolation in `ShareLinkViewSet`
-
-**Finding:** The queryset does not restrict results to the authenticated user's organisation.
+### 2.1 [HIGH] Missing organisation isolation
 
 ```
-class ShareLinkViewSet(viewsets.ModelViewSet):
-    ...
-    queryset = ShareLink.objects.all()
+queryset = ShareLink.objects.all()
 ```
 
-**Exploit scenario:**
+The ViewSet exposes all organisations' ShareLinks to authenticated users.
 
-An authenticated user from organisation A could potentially retrieve, modify or
-delete ShareLinks belonging to organisation B by guessing or obtaining their
-database IDs.
+**Exploit:** A user from organisation A could retrieve, modify or delete organisation B's links by ID.
 
 ### 2.2 [HIGH] IDOR in public track retrieval
-
-**Finding:** The public endpoint allows arbitrary track IDs to be supplied
-without validating their relationship to the shared playlist.
 
 ```
 track = Track.objects.get(pk=request.GET["track"])
 ```
 
-**Exploit scenario:**
+There is no validation that the requested track belongs to the shared playlist.
 
-A recipient of a legitimate share link could modify the `track` query parameter
-to request a track belonging to another organisation.
+**Exploit:** A recipient could modify the track ID to access another organisation's assets.
 
-**Suggested remediation:**
+Suggested fix:
 
 ```
 track = Track.objects.get(
@@ -130,30 +99,25 @@ track = Track.objects.get(
 )
 ```
 
-This ensures the requested track belongs to the organisation and playlist
-associated with the share link.
-
-### 2.3 [HIGH] Mass assignment through ShareLinkSerializer
-
-**Finding:** The serializer exposes every model field through `fields =
-"__all__"`.
-
-This allows clients to potentially supply fields that should be controlled
-server-side, including `org`, `created_by`, and `revoked`.
-
-**Suggested remediation:**
-
-Explicitly define the fields that clients are permitted to supply:
+### 2.3 [HIGH] Mass assignment through serializer
 
 ```
-class ShareLinkSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = ShareLink
-        fields = ["id", "playlist", "title", "allow_download"]
-        read_only_fields = ["id"]
+fields = "__all__"
 ```
 
-Populate organisation ownership and creator information server-side:
+This potentially allows clients to assign sensitive fields such as `org`,
+`created_by` and `revoked`.
+
+Explicitly whitelist writable fields:
+
+```
+class Meta:
+    model = ShareLink
+    fields = ["id", "playlist", "title", "allow_download"]
+    read_only_fields = ["id"]
+```
+
+Set ownership server-side:
 
 ```
 def perform_create(self, serializer):
@@ -163,8 +127,7 @@ def perform_create(self, serializer):
     )
 ```
 
-The serializer should also validate that the supplied playlist belongs to the
-user's organisation.
+Also validate playlist organisation ownership.
 
 ---
 
@@ -172,13 +135,10 @@ user's organisation.
 
 **Block. Changes required before merge.**
 
-The identified security issues need to be addressed before this PR is approved.
+SQL injection, missing organisation isolation and arbitrary track access need
+to be addressed before approval.
 
-The primary concerns are SQL injection, missing organisation-level isolation,
-and the ability to retrieve arbitrary tracks through the public share endpoint.
-
-Other findings can be investigated and prioritised separately, depending on the
-intended functionality and associated risk.
+Other findings can be investigated and prioritised separately.
 
 ---
 
@@ -186,9 +146,7 @@ intended functionality and associated risk.
 
 ### A. Organisation isolation
 
-The `ShareLinkViewSet` currently extends DRF's `ModelViewSet` directly.
-
-Introduce a reusable organisation-scoped base ViewSet that overrides `get_queryset()`:
+Introduce a reusable organisation-scoped ViewSet:
 
 ```
 class OrgScopedViewSet(viewsets.ModelViewSet):
@@ -204,12 +162,12 @@ class ShareLinkViewSet(OrgScopedViewSet):
     queryset = ShareLink.objects.all()
 ```
 
-This ensures that standard ViewSet operations and custom actions using
-`self.get_object()` are restricted to the authenticated user's organisation.
+This automatically scopes standard CRUD operations and custom actions using
+`self.get_object()`.
 
-### B. Unsafe use of user input
+### B. Unsafe user input
 
-Replace the raw SQL search query with Django's ORM:
+Replace raw SQL with the Django ORM:
 
 ```
 ShareLink.objects.filter(
@@ -218,31 +176,17 @@ ShareLink.objects.filter(
 )
 ```
 
-This removes the SQL injection vulnerability while retaining organisation-level
-filtering.
-
-The public track retrieval endpoint should also validate that the requested
-track belongs to the shared playlist and organisation, as described in section
-2.2.
+Also validate playlist membership and organisation ownership in the public
+track retrieval endpoint.
 
 ---
 
-## 5. Preventing This Class of Bug From Reoccurring
+## 5. Preventing Recurrence
 
-Introduce a reusable `OrgScopedViewSet` that automatically scopes querysets to
-the authenticated user's organisation.
+Introduce a reusable `OrgScopedViewSet` as the standard base class for
+organisation-owned resources.
 
-Make this the standard base class for organisation-owned resources, rather than
-relying on individual developers to remember to implement tenant isolation in
-every endpoint.
-
-Complement this with organisation-aware serializer validation to prevent
-cross-organisation foreign key assignments, and explicit authorisation checks
-in public endpoints where there is no authenticated user context.
-
-Add automated organisation-isolation tests to verify that users cannot list,
+Add automated organisation-isolation tests to ensure users cannot list,
 retrieve, modify or delete another organisation's resources, or create
 references to another organisation's objects.
-
-
 
