@@ -1,6 +1,6 @@
 # Security Review of PR #1842
 
-## 1. Triage Scanner Report
+## 1. Review SecBot Report
 
 ### 1.1 [HIGH] SQL injection in `ShareLinkViewSet.search`
 
@@ -10,7 +10,7 @@ User-controlled `q` is interpolated directly into raw SQL.
 
 Use Django's ORM instead:
 
-```
+```python
 ShareLink.objects.filter(
     org_id=request.user.org_id,
     title__icontains=q
@@ -71,7 +71,7 @@ restricting access to the content actually shared.
 
 ### 2.1 [HIGH] Missing organisation isolation
 
-```
+```python
 queryset = ShareLink.objects.all()
 ```
 
@@ -81,7 +81,7 @@ The ViewSet exposes all organisations' ShareLinks to authenticated users.
 
 ### 2.2 [HIGH] IDOR in public track retrieval
 
-```
+```python
 track = Track.objects.get(pk=request.GET["track"])
 ```
 
@@ -91,7 +91,7 @@ There is no validation that the requested track belongs to the shared playlist.
 
 Suggested fix:
 
-```
+```python
 track = Track.objects.get(
     pk=request.GET["track"],
     playlists=link.playlist,
@@ -101,7 +101,7 @@ track = Track.objects.get(
 
 ### 2.3 [HIGH] Mass assignment through serializer
 
-```
+```python
 fields = "__all__"
 ```
 
@@ -110,11 +110,11 @@ This potentially allows clients to assign sensitive fields such as `org`,
 
 Explicitly whitelist writable fields:
 
-```
+```python
 class Meta:
     model = ShareLink
-    fields = ["id", "playlist", "title", "allow_download"]
-    read_only_fields = ["id", "org"]
+    fields = ["id", "playlist", "title", "allow_download", "revoked"]
+    read_only_fields = ["id", "org", "created_by"]
 ```
 
 ---
@@ -137,7 +137,7 @@ Other findings can be investigated and prioritised separately.
 Introduce a reusable organisation-scoped ViewSet that ensures the Org
 is a user's org.
 
-```
+```python
 class OrgScopedViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         return self.queryset.filter(
@@ -163,7 +163,7 @@ This automatically scopes standard CRUD operations and custom actions using
 
 Replace raw SQL with the Django ORM:
 
-```
+```python
 ShareLink.objects.filter(
     org_id=request.user.org_id,
     title__icontains=q
@@ -183,4 +183,9 @@ organisation-owned resources.
 Add automated organisation-isolation tests to ensure users cannot list,
 retrieve, modify or delete another organisation's resources, or create
 references to another organisation's objects.
+
+Note: these BOLA/IDOR/Org level mechanisms could also be implemented at
+the database level using row-level constraints or diabolocial database
+triggers. Depending on what the established procedure is.
+
 
