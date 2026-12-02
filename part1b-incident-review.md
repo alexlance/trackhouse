@@ -43,7 +43,7 @@ was conducted.
 
 | Date/time (UTC)       | Event                                                                                                                                     |
 | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| Sat&nbsp;14&nbsp;Nov,&nbsp;13:02:11  | Attacker assumes the `gha-deploy` IAM role using GitHub repository `jx-builds/ci-sandbox`.                                                |
+| Sat&nbsp;14&nbsp;Nov,&nbsp;13:02:11&nbsp;&nbsp;  | Attacker assumes the `gha-deploy` IAM role using GitHub repository `jx-builds/ci-sandbox`.                                                |
 | Sat 14 Nov, 13:02:40  | Attacker confirms AWS identity using `sts:GetCallerIdentity`.                                                                             |
 | Sat 14 Nov, 13:04:12  | Attempts to enumerate Secrets Manager secrets. Access denied.                                                                             |
 | Sat 14 Nov, 13:05:30  | **Successfully retrieves production Django secret key.**                                                                                  |
