@@ -1,10 +1,5 @@
 # Critical Security Incident
 
-**Date:** Monday 16 November 2026
-
-**Classification:** Critical
-
-**Status:** Potentially ongoing. Immediate remediation required.
 
 ## 1. Incident status
 
